@@ -1,0 +1,30 @@
+=== LEAN TOOLCHAIN ===
+Lean (version 4.35.0, x86_64-unknown-linux-gnu, commit eb6cafb7290e8bd5f2937522d8d804f58f02bafc, Release)
+=== SORRY / AXIOM AUDIT ===
+15:This file formally verifies in Lean 4.35.0 (with Mathlib, zero `sorry`, and standard axioms only)
+=== CLEAN BUILD PC90631 ===
+⚠ [2543/2544] Built PC90631 (24s)
+warning: PC90631.lean: imports `Mathlib.LinearAlgebra.Dimension.Finrank` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+warning: PC90631.lean: imports `Mathlib.Analysis.InnerProductSpace.Basic` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+warning: PC90631.lean: imports `Mathlib.Analysis.InnerProductSpace.Projection.Basic` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+warning: PC90631.lean: imports `Mathlib.Analysis.InnerProductSpace.Projection.Submodule` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+warning: PC90631.lean: imports `Mathlib.Analysis.InnerProductSpace.Projection.FiniteDimensional` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+warning: PC90631.lean: imports `Mathlib.Analysis.InnerProductSpace.Orthogonal` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+warning: PC90631.lean: imports `Mathlib.Analysis.SpecialFunctions.Log.Deriv` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+warning: PC90631.lean: imports `Mathlib.Data.Matrix.Basic` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+warning: PC90631.lean: imports `Mathlib.Data.Matrix.Block` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+warning: PC90631.lean: imports `Mathlib.LinearAlgebra.Matrix.Determinant.Basic` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+info: PC90631.lean:828:0: 'PC90631.heisenberg_strict_pd' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PC90631.lean:829:0: 'PC90631.schur_complement_lower_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PC90631.lean:830:0: 'PC90631.bosonic_g_deriv_pos' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PC90631.lean:831:0: 'PC90631.bosonic_g_ge_log_half' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PC90631.lean:832:0: 'PC90631.horizontal_generator_symplectic' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PC90631.lean:833:0: 'PC90631.symplectic_block_elim_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PC90631.lean:834:0: 'PC90631.stationarity_block_det_ne_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PC90631.lean:835:0: 'PC90631.OrthComplexStruct.even_finrank_of_complex_structure' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PC90631.lean:836:0: 'PC90631.stationary_decoupled_modes_main_theorem' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PC90631.lean:837:0: 'PC90631.mode_count_reduction_to_NA_NB' depends on axioms: [propext, Classical.choice, Quot.sound]
+Build completed successfully (2544 jobs).
+=== LEANCHECKER --VERBOSE ===
+replaying PC90631
+=== LEAN VERIFICATION PASSED (EXIT 0) ===

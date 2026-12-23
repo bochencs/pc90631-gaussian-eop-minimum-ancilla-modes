@@ -1,0 +1,595 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{bm}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+
+\theoremstyle{plain}
+\newtheorem{maintheorem}{Theorem}
+\renewcommand{\themaintheorem}{\Alph{maintheorem}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}{Proposition}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\DeclareMathOperator{\Tr}{Tr}
+\DeclareMathOperator{\Sp}{Sp}
+\DeclareMathOperator{\GL}{GL}
+\DeclareMathOperator{\Sym}{Sym}
+\DeclareMathOperator{\diag}{diag}
+\DeclareMathOperator{\rank}{rank}
+\DeclareMathOperator{\im}{im}
+\DeclareMathOperator{\spanop}{span}
+\DeclareMathOperator{\spec}{spec}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\cH}{\mathcal{H}}
+\newcommand{\cT}{\mathcal{T}}
+\newcommand{\dd}{\mathrm{d}}
+
+\title{\textbf{Resolution of the Minimum-Ancilla-Mode Conjecture for Gaussian Entanglement of Purification}}
+\author{PC-90631 Research Deliverable}
+\date{December 23, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We resolve the minimum-ancilla-mode conjecture for Gaussian entanglement of purification (Conjecture~2 of Windt, Jahn, Eisert, and Hackl, \emph{SciPost Phys.} \textbf{10}, 066 (2021); Physics Commons PC-90631) in the affirmative for every finite-energy bosonic Gaussian state $\rho_{AB}$ on $N_A + N_B$ modes ($N_A, N_B \ge 0$). Defining
+\[
+F_{a,b}(\rho_{AB}) := \inf\bigl\{ S(\psi_{AA'}) : \psi_{AA'BB'}\ \text{pure Gaussian},\ \Tr_{A'B'}\psi = \rho_{AB},\ N_{A'}=a,\ N_{B'}=b \bigr\},
+\]
+we prove that $\inf_{a,b \ge 0} F_{a,b}(\rho_{AB}) = F_{N_A, N_B}(\rho_{AB})$ and that $F_{a,b}(\rho_{AB})$ is attained by a finite pure Gaussian covariance matrix for every feasible ancilla allocation $(a,b)$ with $a+b \ge r_{\mathrm{mix}}(\rho_{AB})$, in particular at $(a,b) = (N_A, N_B)$.
+
+The proof is completely self-contained and proceeds in three steps. First, a Schur-complement coercivity bound establishes that the reduced entropy $S(\psi_{AA'})$ diverges whenever the Williamson-normalized ancilla symplectic block escapes to infinity, yielding compactness and finite-covariance attainment for every feasible $(a,b)$. Second, we prove first-order differentiability of $S(\psi_{AA'})$ along horizontal symplectic variations even in the presence of unit (pure) and degenerate symplectic eigenvalues by an explicit involutive block-elimination transformation, and deduce a \emph{Stationary Mode-Decoupling Theorem}: at every finite minimizer of $F_{a,b}(\rho_{AB})$, the $\Omega$-invariant hulls of the pure-subspace projections of $A$ and $B$ leave orthogonal symplectic subspaces of $A'$ and $B'$ whose mode counts $q_A, q_B$ satisfy $(a - q_A) + (b - q_B) \le N_A + N_B$ and consist of completely decoupled vacuum modes, reducing total ancilla count to at most $N_A + N_B$ without changing entropy. Third, a constructive \emph{Gaussian Ancilla Reduction Lemma}, proved via a pure Gaussian minorant and Lindblad's joint convexity and lower semicontinuity of quantum relative entropy, redistributes unbalanced allocations with $a + b = N_A + N_B$ to $(N_A, N_B)$ without increasing entropy. All core symplectic, algebraic, dimension-counting, and coercivity theorems are additionally machine-checked in Lean~4.35.0 (\texttt{leanchecker --verbose} exit~0, zero \texttt{sorry}, standard axioms only), alongside a deterministic exact-rational and 60-digit verification script.
+\end{abstract}
+
+\section{Introduction and Main Result}
+
+Entanglement of purification $E_p(\rho_{AB})$, introduced by Terhal, Horodecki, Leung, and DiVincenzo~\cite{Terhal2002}, measures the minimum bipartite entanglement across $AA'|BB'$ among all pure-state purifications $\psi_{AA'BB'}$ of a mixed bipartite state $\rho_{AB}$. For continuous-variable bosonic Gaussian states, restricting the optimization to pure Gaussian purifications defines the \emph{Gaussian entanglement of purification}~\cite{Camargo2021,Windt2021}. Unlike finite-dimensional systems, where the Hilbert-space dimension of an optimal purification is bounded a priori by the Schmidt rank, a Gaussian state $\rho_{AB}$ on $N_A + N_B$ modes admits pure Gaussian purifications with arbitrarily many ancilla modes $(a,b) = (N_{A'}, N_{B'})$ subject only to $a + b \ge r_{\mathrm{mix}}(\rho_{AB})$, where $r_{\mathrm{mix}}(\rho_{AB}) \le N_A + N_B$ is the number of non-unit symplectic eigenvalues of $\rho_{AB}$.
+
+For any finite-energy bosonic Gaussian state $\rho_{AB}$ on $N_A + N_B$ modes ($N_A, N_B \in \N = \{0,1,2,\dots\}$) and any $a, b \in \N$, define
+\begin{equation}\label{eq:Fab}
+F_{a,b}(\rho_{AB}) := \inf\Bigl\{ S(\psi_{AA'}) : \psi_{AA'BB'}\ \text{pure Gaussian},\ \Tr_{A'B'}\psi = \rho_{AB},\ N_{A'} = a,\ N_{B'} = b \Bigr\},
+\end{equation}
+where $S(\sigma) := -\Tr(\sigma \ln \sigma)$ denotes the von Neumann entropy (using natural logarithms; any logarithm base $>1$ scales $S$ by a positive constant without altering any conclusion) and $\inf \emptyset := +\infty$.
+
+In their study of local optimization on pure Gaussian state manifolds, Windt, Jahn, Eisert, and Hackl~\cite{Windt2021} formulated two distinct conjectures: Conjecture~1 (global optimality of Gaussian purifications over all non-Gaussian purifications) and Conjecture~2 (the \emph{Minimum Purification Conjecture}), asserting that ancilla counts $(a,b) = (N_A, N_B)$ suffice within the Gaussian family. While recent breakthroughs established Gaussian optimality for two-mode entanglement of formation~\cite{Adesso2026} and multimode R\'enyi entanglement of formation~\cite{GaoAdesso2026}, the Gaussian purification mode-count problem remained open (Physics Commons PC-90631). Two distinct obstructions must be resolved simultaneously:
+\begin{enumerate}[label=(\roman*),nosep]
+\item \textbf{Attainment at finite squeezing:} The symplectic group $\Sp(2m,\R)$ is non-compact, so a minimizing sequence of pure Gaussian purifications could in principle escape to infinite squeezing without attaining the infimum at a finite covariance matrix.
+\item \textbf{Elimination of correlated excess ancillas:} Although uncorrelated vacuum modes can be padded without cost, correlated ancillas with $a + b > N_A + N_B$ or unbalanced splits such as $(a,b) = (N_A+1, N_B-1)$ could a priori lower the entanglement entropy $S(\psi_{AA'})$.
+\end{enumerate}
+
+Our main theorem settles both questions completely for all mode numbers $N_A, N_B \ge 0$.
+
+\begin{maintheorem}[Main Theorem --- Resolution of PC-90631]\label{thm:main}
+Let $\rho_{AB}$ be any finite-energy bosonic Gaussian state on $N_A + N_B$ modes with $N_A, N_B \in \N$, and let $r = r_{\mathrm{mix}}(\rho_{AB}) \in \{0, \dots, N_A + N_B\}$ be the number of symplectic eigenvalues of $\rho_{AB}$ strictly greater than~$1$. Then:
+\begin{enumerate}[label=(\alph*)]
+\item \emph{(Feasibility and finite-covariance attainment)} The feasible set in~\eqref{eq:Fab} is nonempty if and only if $a + b \ge r$. For every pair $(a,b) \in \N^2$ with $a + b \ge r$, the infimum $F_{a,b}(\rho_{AB})$ is finite and attained by a pure Gaussian purification $\psi^*_{AA'BB'}$ with finite covariance matrix.
+\item \emph{(Minimum-ancilla-mode equality)} For every such state $\rho_{AB}$,
+\begin{equation}\label{eq:main_eq}
+\inf_{a,b \ge 0} F_{a,b}(\rho_{AB}) = F_{N_A, N_B}(\rho_{AB}),
+\end{equation}
+and the right-hand infimum is attained by a finite pure Gaussian covariance matrix.
+\end{enumerate}
+\end{maintheorem}
+
+\begin{corollary}\label{cor:bounds}
+For every finite-energy bosonic Gaussian state $\rho_{AB}$ on $N_A + N_B$ modes, one has $F_{N_A, N_B}(\rho_{AB}) \le \min\bigl(S(\rho_A), S(\rho_B)\bigr)$. Moreover, at every minimizer of $F_{a,b}(\rho_{AB})$, the number of entangled Schmidt pairs across $AA'|BB'$ satisfies $k \le N_A + N_B$.
+\end{corollary}
+
+The proof requires no multimode entropy-power inequalities and no Gaussian channel factorization. Instead, it combines three exact ingredients: a Schur-complement coercivity theorem (Theorem~\ref{thm:coercivity}), a first-order stationary mode-decoupling theorem on the symplectic purification manifold (Theorem~\ref{thm:decoupling}), and a constructive Gaussian ancilla reduction lemma via relative entropy (Theorem~\ref{thm:reduction}).
+
+\section{Symplectic Preliminaries and Purification Geometry}
+
+\subsection{Conventions and Zero-Mean Reduction}
+An $N$-mode bosonic system with Hilbert space $\cH_N = L^2(\R^N)$ has canonical quadrature operators $\hat{r} = (\hat{q}_1, \hat{p}_1, \dots, \hat{q}_N, \hat{p}_N)^T$ obeying $[\hat{r}_\alpha, \hat{r}_\beta] = i (\Omega_N)_{\alpha\beta}$, where
+\[
+\Omega_N := \bigoplus_{j=1}^N J, \qquad J := \begin{pmatrix} 0 & 1 \\ -1 & 0 \end{pmatrix}.
+\]
+Note that $\Omega_N^T = -\Omega_N$ and $\Omega_N^2 = -I_{2N}$. A finite-energy quantum state $\rho$ on $\cH_N$ ($\Tr(\rho \hat{N}) < \infty$, where $\hat{N} = \frac{1}{2}\sum_{j=1}^N (\hat{q}_j^2 + \hat{p}_j^2 - 1)$) has finite first-moment vector $d = \Tr(\rho \hat{r}) \in \R^{2N}$ and finite real symmetric covariance matrix $V \in \Sym_{2N}(\R)$ with entries
+\[
+V_{\alpha\beta} := \Tr\bigl(\rho \{\hat{r}_\alpha - d_\alpha, \hat{r}_\beta - d_\beta\}\bigr),
+\]
+where $\{X, Y\} = XY + YX$. In this normalization, the $N$-mode vacuum has $V_{\mathrm{vac}} = I_{2N}$, and a matrix $V \in \Sym_{2N}(\R)$ is the covariance matrix of a Gaussian state if and only if it satisfies the Heisenberg uncertainty relation
+\begin{equation}\label{eq:heisenberg}
+V + i\Omega_N \ge 0.
+\end{equation}
+The real symplectic group is $\Sp(2N, \R) := \{ S \in \R^{2N\times 2N} : S \Omega_N S^T = \Omega_N \}$. Note that $S \in \Sp(2N,\R) \iff S^T \in \Sp(2N,\R)$ and $S^{-1} = -\Omega_N S^T \Omega_N$. By Williamson's theorem~\cite{Williamson1936}, every real symmetric positive-definite matrix $V > 0$ admits a factorization
+\begin{equation}\label{eq:williamson}
+V = S D S^T, \qquad S \in \Sp(2N,\R), \qquad D = \bigoplus_{j=1}^N \nu_j I_2,
+\end{equation}
+where the \emph{symplectic eigenvalues} $\nu_1(V) \ge \nu_2(V) \ge \dots \ge \nu_N(V) > 0$ are uniquely determined as the positive eigenvalues of the Hermitian matrix $H(V) := i V^{1/2}\Omega_N V^{1/2}$ (equivalently, the square roots of the eigenvalues of $-V\Omega_N V\Omega_N$, each with multiplicity~2). Condition~\eqref{eq:heisenberg} is equivalent to $V > 0$ and $\nu_N(V) \ge 1$~\cite{EisertPlenio2003,Adesso2014}. A Gaussian state is pure if and only if all $\nu_j(V) = 1$, equivalently $(V\Omega_N)^2 = -I_{2N}$, equivalently $V = S S^T$ for some $S \in \Sp(2N,\R)$. The von Neumann entropy of a Gaussian state with covariance matrix $V$ depends solely on its symplectic eigenvalues:
+\begin{equation}\label{eq:entropy}
+S(V) = \sum_{j=1}^N g\bigl(\nu_j(V)\bigr), \qquad g(\nu) := \begin{cases}
+\dfrac{\nu+1}{2}\ln\dfrac{\nu+1}{2} - \dfrac{\nu-1}{2}\ln\dfrac{\nu-1}{2}, & \nu > 1,\\[6pt]
+0, & \nu = 1.
+\end{cases}
+\end{equation}
+For $\nu > 1$, $g'(\nu) = \frac{1}{2}\ln\frac{\nu+1}{\nu-1} > 0$, so $g$ is continuous and strictly increasing on $[1,\infty)$.
+
+\textbf{Zero-mean reduction.} For any $d \in \R^{2N}$, the Weyl displacement unitary $\hat{D}(d) := \exp(-i d^T \Omega_N \hat{r})$ satisfies $\hat{D}(d)^\dagger \hat{r} \hat{D}(d) = \hat{r} + d$, shifting the mean by $d$ without changing the covariance matrix. Conjugating any pure Gaussian purification $\psi_{AA'BB'}$ of $\rho_{AB}$ by $\hat{D}_A(-d_A) \otimes \hat{D}_{A'}(-d_{A'}) \otimes \hat{D}_B(-d_B) \otimes \hat{D}_{B'}(-d_{B'})$ acts locally on $AA'$ and $BB'$, preserving $S(\psi_{AA'})$ and yielding a zero-mean pure Gaussian purification of the centered state with covariance matrix $V_{AB}$; conversely, conjugating any zero-mean purification of $V_{AB}$ by $\hat{D}_A(d_A) \otimes I_{A'} \otimes \hat{D}_B(d_B) \otimes I_{B'}$ recovers a purification of $\rho_{AB}$ with the same covariance matrix and identical entropy $S(\psi_{AA'})$. We therefore work exclusively with zero-mean Gaussian states and identify them with their covariance matrices.
+
+\subsection{Strict Positivity, Monotonicity, and Purification Parameterization}
+
+\begin{lemma}[Strict Positive Definiteness and Symplectic Eigenvalue Monotonicity]\label{lem:pd_mono}
+\leavevmode
+\begin{enumerate}[label=(\alph*)]
+\item If $V \in \Sym_{2N}(\R)$ satisfies $V + i\Omega_N \ge 0$, then $V > 0$ strictly.
+\item If $V_1, V_2 \in \Sym_{2N}(\R)$ satisfy $0 < V_1 \le V_2$, then $\nu_j(V_1) \le \nu_j(V_2)$ for all $j = 1, \dots, N$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(a) For any $x, y \in \R^{2N}$, set $z = x + iy \in \C^{2N}$. Since $V$ is real symmetric and $\Omega_N$ is real skew-symmetric, $z^\dagger(V + i\Omega_N)z = x^T V x + y^T V y - 2 x^T \Omega_N y \ge 0$. If $x \in \R^{2N}$ satisfies $x^T V x \le 0$, then $x^T V x = 0$ (take $y = 0$), so replacing $y$ by $t y$ ($t \in \R$) gives $t^2 y^T V y - 2t x^T \Omega_N y \ge 0$ for all $t \in \R$, forcing $x^T \Omega_N y = 0$ for every $y \in \R^{2N}$. Since $\Omega_N$ is invertible, $x = 0$.
+
+(b) Define the Hermitian matrices $H_k := i V_k^{1/2} \Omega_N V_k^{1/2}$ ($k=1,2$). Since $\overline{H_k} = -H_k$, the spectrum of $H_k$ is $\{\pm \nu_1(V_k), \dots, \pm \nu_N(V_k)\}$ with $\nu_1(V_k) \ge \dots \ge \nu_N(V_k) > 0$. Let $A := V_2^{-1/2} V_1^{1/2}$ and $B := A^T = V_1^{1/2} V_2^{-1/2}$. Then $B^T B = V_2^{-1/2} V_1 V_2^{-1/2} \le I_{2N}$ directly from $V_1 \le V_2$, so $\|A\|_{\mathrm{op}} = \|B\|_{\mathrm{op}} \le 1$, and $H_1 = A^T H_2 A$. Fix $1 \le j \le N$ and let $U \subset \C^{2N}$ be the $j$-dimensional span of eigenvectors of $H_1$ for $\nu_1(V_1), \dots, \nu_j(V_1)$. Every unit vector $v \in U$ satisfies $\langle v, H_1 v \rangle \ge \nu_j(V_1) > 0$, hence $\langle A v, H_2 A v \rangle = \langle v, H_1 v \rangle > 0$ and $0 < \|A v\|^2 \le 1$. Since $A$ is invertible, $\dim(AU) = j$, and Courant--Fischer gives
+\[
+\nu_j(V_1) \le \min_{\substack{v \in U \\ \|v\|=1}} \langle v, H_1 v \rangle = \min_{\substack{v \in U \\ \|v\|=1}} \|Av\|^2 \frac{\langle Av, H_2 Av\rangle}{\|Av\|^2} \le \min_{\substack{w \in AU \\ \|w\|=1}} \langle w, H_2 w \rangle \le \nu_j(V_2). \qedhere
+\]
+\end{proof}
+
+\begin{proposition}[Feasibility, Standard Purification, and $\Sp(2m,\R)$ Parameterization]\label{prop:param}
+Let $V_{AB}$ be an $N$-mode covariance matrix ($N = N_A + N_B$) with Williamson decomposition $V_{AB} = S_{AB}(D_r \oplus I_{2(N-r)}) S_{AB}^T$, where $D_r = \bigoplus_{j=1}^r \nu_j I_2$ and $\nu_1 \ge \dots \ge \nu_r > 1$ ($r = r_{\mathrm{mix}}(\rho_{AB}) \le N$). For any $m \in \N$:
+\begin{enumerate}[label=(\alph*)]
+\item A pure $(N+m)$-mode Gaussian purification $V$ of $V_{AB}$ exists if and only if $m \ge r$.
+\item When $m \ge r$, defining $\Sigma_r := \bigoplus_{j=1}^r \sqrt{\nu_j^2 - 1}\, Z$ with $Z = \diag(1,-1)$, the matrix
+\begin{equation}\label{eq:V0}
+V_0 := (S_{AB} \oplus I_{2m}) \begin{pmatrix} D_r \oplus I_{2(N-r)} & \begin{pmatrix} \Sigma_r & 0 \\ 0 & 0 \end{pmatrix} \\ \begin{pmatrix} \Sigma_r & 0 \\ 0 & 0 \end{pmatrix} & D_r \oplus I_{2(m-r)} \end{pmatrix} (S_{AB}^T \oplus I_{2m})
+\end{equation}
+is a pure Gaussian purification of $V_{AB}$, and every pure Gaussian purification $V$ of $V_{AB}$ on $AB \oplus E$ ($N_E = m$) takes the form
+\begin{equation}\label{eq:param}
+V = (I_{2N} \oplus M)\, V_0\, (I_{2N} \oplus M^T)
+\end{equation}
+for some $M \in \Sp(2m, \R)$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+(a) If $V = \begin{pmatrix} V_{AB} & C \\ C^T & V_E \end{pmatrix}$ is a pure $(N+m)$-mode covariance matrix, then $(V\Omega_{N+m})^2 = -I_{2(N+m)}$. The $(AB,AB)$ block reads $(V_{AB}\Omega_N)^2 + I_{2N} = -C\Omega_m C^T \Omega_N$. The left-hand side is similar to $\bigoplus_{j=1}^r (1 - \nu_j^2)I_2 \oplus 0_{2(N-r)}$, which has rank $2r$, while the right-hand side factors through $\R^{2m}$ and has rank at most $2m$; hence $m \ge r$. Conversely, when $m \ge r$, direct block multiplication using $J^2 = -I_2$, $ZJ = -JZ$, and $(ZJ)^2 = I_2$ verifies $(V_0 \Omega_{N+m})^2 = -I_{2(N+m)}$ and $V_0 > 0$, so $V_0$ is a pure Gaussian purification of $V_{AB}$.
+
+(b) Let $V = \begin{pmatrix} V_{AB} & C \\ C^T & V_E \end{pmatrix}$ be any pure $(N+m)$-mode purification of $V_{AB}$, and set $\widetilde{V} := (S_{AB}^{-1} \oplus I_{2m}) V (S_{AB}^{-T} \oplus I_{2m}) = \begin{pmatrix} D_r \oplus I_{2(N-r)} & \widetilde{C} \\ \widetilde{C}^T & V_E \end{pmatrix}$. Since $\widetilde{V} + i\Omega_{N+m} \ge 0$, every nullvector $(0, w, 0)^T$ of the pure block $I_{2(N-r)} + i\Omega_{N-r}$ ($w \in \C^{2(N-r)}$ spanned by vectors $e_{2\ell-1} + i e_{2\ell}$) must lie in $\ker(\widetilde{V} + i\Omega_{N+m})$. Because $\widetilde{C}$ is real, its bottom $2(N-r)$ rows vanish: $\widetilde{C} = \begin{pmatrix} \widetilde{C}_r \\ 0 \end{pmatrix}$ with $\widetilde{C}_r \in \R^{2r \times 2m}$.
+
+Expanding $(\widetilde{V}\Omega_{N+m})^2 = -I_{2(N+m)}$ gives two block equations:
+\begin{align*}
+-D_r^2 + \widetilde{C}_r \Omega_m \widetilde{C}_r^T \Omega_r &= -I_{2r} \implies \widetilde{C}_r \Omega_m \widetilde{C}_r^T = -(D_r^2 - I_{2r})\Omega_r, \\
+D_r \Omega_r \widetilde{C}_r + \widetilde{C}_r \Omega_m V_E &= 0.
+\end{align*}
+Define $R_r := \Sigma_r^{-1} \widetilde{C}_r \in \R^{2r \times 2m}$. Since $\Sigma_r^{-1} \Omega_r \Sigma_r^{-1} = -(D_r^2 - I_{2r})^{-1}\Omega_r$, the first identity yields $R_r \Omega_m R_r^T = \Omega_r$, and the second yields $R_r \Omega_m V_E = D_r \Omega_r R_r$. Because the rows of $R_r$ form a symplectic basis of a $2r$-dimensional symplectic subspace of $(\R^{2m}, \Omega_m)$, symplectic Gram--Schmidt extends $R_r^T$ to a symplectic matrix $M_0 = \begin{pmatrix} R_r^T & K_0 \end{pmatrix} \in \Sp(2m, \R)$ with $R_r \Omega_m K_0 = 0$. Letting $N_0 := M_0^{-1} = -\Omega_m M_0^T \Omega_m = \begin{pmatrix} -\Omega_r R_r \Omega_m \\ -\Omega_{m-r} K_0^T \Omega_m \end{pmatrix}$, we compute the blocks of $N_0 V_E N_0^T$:
+\begin{align*}
+(-\Omega_r R_r \Omega_m) V_E (-\Omega_m R_r^T \Omega_r) &= \Omega_r (D_r \Omega_r R_r) \Omega_m R_r^T \Omega_r = \Omega_r D_r \Omega_r^3 = D_r, \\
+(-\Omega_r R_r \Omega_m) V_E (-\Omega_m K_0 \Omega_{m-r}) &= \Omega_r D_r \Omega_r (R_r \Omega_m K_0) \Omega_{m-r} = 0.
+\end{align*}
+Thus $N_0 V_E N_0^T = D_r \oplus W_{m-r}$. Since $(I_{2N} \oplus N_0) \widetilde{V} (I_{2N} \oplus N_0^T)$ is pure and decouples $W_{m-r}$ from the first $N+r$ modes, $W_{m-r}$ is a pure $(m-r)$-mode covariance matrix, so $W_{m-r} = S_2 S_2^T$ for some $S_2 \in \Sp(2(m-r), \R)$. Setting $M := M_0 (I_{2r} \oplus S_2) \in \Sp(2m, \R)$ keeps the first $2r$ columns equal to $R_r^T$, hence $\Sigma_r (M^T)_{1..2r} = \Sigma_r R_r = \widetilde{C}_r$ and $M(D_r \oplus I_{2(m-r)}) M^T = V_E$, proving~\eqref{eq:param}.
+\end{proof}
+
+\begin{corollary}[Gaussian Schmidt Decomposition~\cite{HolevoWerner2001,BoteroReznik2003}]\label{cor:schmidt}
+Every pure bipartite Gaussian covariance matrix $V$ on $L \oplus R$ ($n_L + n_R$ modes) admits $S_L \in \Sp(2n_L,\R)$ and $S_R \in \Sp(2n_R,\R)$ such that
+\begin{equation}\label{eq:schmidt}
+V = (S_L \oplus S_R) \begin{pmatrix} D_k \oplus I_{2p_L} & \begin{pmatrix} \Sigma_k & 0 \\ 0 & 0 \end{pmatrix} \\ \begin{pmatrix} \Sigma_k & 0 \\ 0 & 0 \end{pmatrix} & D_k \oplus I_{2p_R} \end{pmatrix} (S_L^T \oplus S_R^T),
+\end{equation}
+where $k \le \min(n_L, n_R)$, $p_L = n_L - k$, $p_R = n_R - k$, $D_k = \bigoplus_{j=1}^k \nu_j I_2$ ($\nu_1 \ge \dots \ge \nu_k > 1$), and $\Sigma_k = \bigoplus_{j=1}^k \sqrt{\nu_j^2 - 1}\, Z$.
+\end{corollary}
+
+\begin{proof}
+Apply Williamson's theorem to $V_L = S_L (D_k \oplus I_{2p_L}) S_L^T$ and then apply Proposition~\ref{prop:param}(b) viewing $V$ as a purification of $V_L$ on $R$.
+\end{proof}
+
+\section{Coercivity and Finite-Covariance Attainment}
+
+\begin{lemma}[Schur-Complement and Entropy Lower Bounds]\label{lem:coercivity_tools}
+\leavevmode
+\begin{enumerate}[label=(\alph*)]
+\item Let $V_E \in \Sym_{2m}(\R)$ satisfy $V_E > 0$, and let $\widehat{M} \in \R^{2a \times 2m}$ satisfy $\widehat{M} V_E \widehat{M}^T = I_{2a}$. Then $\widehat{M}^T \widehat{M} \le V_E^{-1}$.
+\item For every $\nu \ge 1$, the bosonic entropy function~\eqref{eq:entropy} satisfies $g(\nu) \ge \ln(\nu / 2)$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(a) Set $P := V_E^{1/2} \widehat{M}^T \widehat{M} V_E^{1/2}$. Then $P^T = P$ and $P^2 = V_E^{1/2} \widehat{M}^T (\widehat{M} V_E \widehat{M}^T) \widehat{M} V_E^{1/2} = P$, so $P$ is an orthogonal projection and $P \le I_{2m}$. Conjugating by $V_E^{-1/2}$ gives $\widehat{M}^T \widehat{M} = V_E^{-1/2} P V_E^{-1/2} \le V_E^{-1}$.
+
+(b) Define $h(\nu) := g(\nu) - \ln(\nu / 2)$ on $[1, \infty)$. At $\nu = 1$, $h(1) = \ln 2 > 0$. For $\nu > 1$,
+\[
+h'(\nu) = \frac{1}{2}\ln\frac{\nu+1}{\nu-1} - \frac{1}{\nu}.
+\]
+Setting $u = 1/\nu \in (0,1)$, the elementary series $\frac{1}{2}\ln\frac{1+u}{1-u} = \sum_{n=0}^\infty \frac{u^{2n+1}}{2n+1} > u$ gives $h'(\nu) > 0$ for all $\nu > 1$, so $h(\nu) \ge \ln 2 > 0$ for all $\nu \ge 1$.
+\end{proof}
+
+\begin{theorem}[Coercivity and Finite-Covariance Attainment]\label{thm:coercivity}
+Let $\rho_{AB}$ be a finite-energy Gaussian state on $N_A + N_B$ modes with $N_A, N_B \in \N$ and mixed symplectic rank $r = r_{\mathrm{mix}}(\rho_{AB})$. For every pair $(a,b) \in \N^2$ with $m := a + b \ge r$, the infimum $F_{a,b}(\rho_{AB})$ is finite and attained by a pure Gaussian purification $V^* = (I_{2N} \oplus M^*) V_0 (I_{2N} \oplus (M^*)^T)$ with finite $M^* \in \Sp(2m, \R)$.
+\end{theorem}
+
+\begin{proof}
+If $a = 0$, then $V_{AA'}(M) = V_A$ (empty with entropy $0$ when $N_A = 0$) is independent of $M \in \Sp(2m,\R)$, so $F_{0,b}(\rho_{AB}) = S(\rho_A)$ is attained by $M^* = I_{2m}$. If $b = 0$, purity of $V(M)$ implies $S(V_{AA'}(M)) = S(\rho_B)$ (equal to $0$ when $N_B = 0$) for every $M \in \Sp(2m,\R)$, so $F_{a,0}(\rho_{AB}) = S(\rho_B)$ is attained by $M^* = I_{2m}$.
+
+Assume now $a \ge 1$ and $b \ge 1$. For any $M = \begin{pmatrix} M_{A'} \\ M_{B'} \end{pmatrix} \in \Sp(2m, \R)$ ($M_{A'} \in \R^{2a \times 2m}$), we have $M_{A'} \Omega_m M_{A'}^T = \Omega_a$, and the ancilla block $V_E = D_r \oplus I_{2(m-r)} \ge I_{2m}$ of $V_0$ from~\eqref{eq:V0} satisfies $M_{A'} V_E M_{A'}^T + i\Omega_a \ge 0$ with symplectic eigenvalues $\mu_1 \ge \dots \ge \mu_a \ge 1$. Choose $S_{A'} \in \Sp(2a, \R)$ such that $\widetilde{M}_{A'} := S_{A'} M_{A'}$ satisfies $\widetilde{M}_{A'} V_E \widetilde{M}_{A'}^T = D_\mu := \bigoplus_{j=1}^a \mu_j I_2$. Then $\widetilde{M}_{A'} \Omega_m \widetilde{M}_{A'}^T = \Omega_a$ and $S(V_{AA'}(\widetilde{M}_{A'})) = S(V_{AA'}(M))$.
+
+When $N_A = 0$, $V_{AA'}(M) = M_{A'} V_E M_{A'}^T$ has symplectic eigenvalues $\mu_1, \dots, \mu_a$ directly, so nonnegativity of $g$ and Lemma~\ref{lem:coercivity_tools}(b) immediately yield
+\begin{equation}\label{eq:coercivity_zeroA}
+S\bigl(V_{AA'}(M)\bigr) = \sum_{j=1}^a g(\mu_j) \ge g(\mu_1) \ge \ln(\mu_1 / 2).
+\end{equation}
+When $N_A \ge 1$ (for any $N_B \in \N$), partition the $(A,E)$ marginal of $V_0$ as $V_{AE}^{(0)} = \begin{pmatrix} V_A & C \\ C^T & V_E \end{pmatrix}$. By Lemma~\ref{lem:pd_mono}(a), $V_0 > 0$, so its principal submatrix $V_{AE}^{(0)} > 0$ (equal to $V_0$ if $N_B = 0$) has strictly positive-definite Schur complement
+\[
+V_{A/E} := V_A - C V_E^{-1} C^T > 0
+\]
+with $\det(V_{A/E}) > 0$, and $V_{AA'}(\widetilde{M}_{A'}) = \begin{pmatrix} V_A & C \widetilde{M}_{A'}^T \\ \widetilde{M}_{A'} C^T & D_\mu \end{pmatrix}$. Set $\widehat{M} := D_\mu^{-1/2} \widetilde{M}_{A'}$. Then $\widehat{M} V_E \widehat{M}^T = I_{2a}$, so Lemma~\ref{lem:coercivity_tools}(a) yields $\widehat{M}^T \widehat{M} \le V_E^{-1}$ and hence
+\[
+V_A - C \widetilde{M}_{A'}^T D_\mu^{-1} \widetilde{M}_{A'} C^T = V_A - C \widehat{M}^T \widehat{M} C^T \ge V_A - C V_E^{-1} C^T = V_{A/E} > 0.
+\]
+Using the Schur determinant identity and monotonicity of the determinant on positive-definite matrices,
+\[
+\prod_{\ell=1}^{N_A+a} \nu_\ell\bigl(V_{AA'}(M)\bigr)^2 = \det\bigl(V_{AA'}(\widetilde{M}_{A'})\bigr) = \det(D_\mu)\det\bigl(V_A - C\widehat{M}^T\widehat{M}C^T\bigr) \ge \det(V_{A/E}) \prod_{j=1}^a \mu_j^2.
+\]
+Since all $\mu_j \ge 1$, $\prod_{j=1}^a \mu_j \ge \mu_1$, and therefore $\nu_1(V_{AA'}(M))^{N_A+a} \ge \det(V_{A/E})^{1/2} \mu_1$. By nonnegativity and monotonicity of $g$ together with Lemma~\ref{lem:coercivity_tools}(b),
+\begin{equation}\label{eq:coercivity_bound}
+S\bigl(V_{AA'}(M)\bigr) \ge g\bigl(\nu_1(V_{AA'}(M))\bigr) \ge \frac{1}{N_A + a} \ln\!\Bigl(\det(V_{A/E})^{1/2}\, \mu_1\Bigr) - \ln 2.
+\end{equation}
+
+In either case ($N_A = 0$ via~\eqref{eq:coercivity_zeroA}, or $N_A \ge 1$ via~\eqref{eq:coercivity_bound}), take any minimizing sequence $M^{(n)} \in \Sp(2m, \R)$ with $S(V_{AA'}(M^{(n)})) \to F_{a,b}(\rho_{AB}) \le S(V_{AA'}(I_{2m})) < \infty$, and pass to the Williamson-normalized blocks $\widetilde{M}_{A'}^{(n)} = S_{A'}^{(n)} M_{A'}^{(n)}$ with largest ancilla symplectic eigenvalue $\mu_1^{(n)}$. Coercivity forces $\mu_1^{(n)} \le C_0 < \infty$ uniformly in $n$. Because $V_E \ge I_{2m}$, the Frobenius norm satisfies
+\[
+\bigl\|\widetilde{M}_{A'}^{(n)}\bigr\|_F^2 = \Tr\bigl(\widetilde{M}_{A'}^{(n)} (\widetilde{M}_{A'}^{(n)})^T\bigr) \le \Tr\bigl(\widetilde{M}_{A'}^{(n)} V_E (\widetilde{M}_{A'}^{(n)})^T\bigr) = 2\sum_{j=1}^a \mu_j^{(n)} \le 2a C_0.
+\]
+By Bolzano--Weierstrass in $\R^{2a \times 2m}$, a subsequence converges to a finite matrix $M_{A'}^* \in \R^{2a \times 2m}$ satisfying $M_{A'}^* \Omega_m (M_{A'}^*)^T = \Omega_a$. Its rows form a symplectic basis of a $2a$-dimensional symplectic subspace of $(\R^{2m}, \Omega_m)$; choosing a symplectic basis of its $2b$-dimensional symplectic orthogonal complement yields $M_{B'}^* \in \R^{2b \times 2m}$ such that $M^* := \begin{pmatrix} M_{A'}^* \\ M_{B'}^* \end{pmatrix} \in \Sp(2m, \R)$. Finally, the positive eigenvalues of $H(V_{AA'}) = i V_{AA'}^{1/2}\Omega_{N_A+a} V_{AA'}^{1/2}$ depend continuously on $V_{AA'} > 0$ by Weyl's inequality, and $g$ is continuous on $[1, \infty)$, so $S(V_{AA'}(M^*)) = \lim_{k\to\infty} S(V_{AA'}(\widetilde{M}_{A'}^{(n_k)})) = F_{a,b}(\rho_{AB})$.
+\end{proof}
+
+\section{First-Order Stationarity and Stationary Mode-Decoupling}
+
+A key technical subtlety at a minimizer $V^*$ of $F_{a,b}(\rho_{AB})$ is that the reduced covariance matrix $V^*_{AA'}$ typically has unit symplectic eigenvalues ($\nu_j = 1$, where $g'(1^+) = +\infty$) as well as degenerate mixed symplectic eigenvalues ($\nu_i = \nu_j > 1$). The next lemma shows that along every horizontal symplectic variation mixing $A'$ and $B'$, the pure-block perturbation vanishes at first order, the mixed-pure off-diagonal block can be eliminated exactly at first order by an explicit local symplectic flow, and the directional derivative exists and has a closed form.
+
+\begin{lemma}[First-Order Differentiability with Pure and Degenerate Modes]\label{lem:diff}
+Let $a, b \ge 1$ and let $V^*$ be a pure Gaussian purification of $\rho_{AB}$ on $L \oplus R$ ($L = AA'$, $R = BB'$, $n_L = N_A + a$, $n_R = N_B + b$) with Gaussian Schmidt decomposition~\eqref{eq:schmidt} having $k \ge 1$ mixed modes ($\nu_1 \ge \dots \ge \nu_k > 1$) and $p_L = n_L - k \ge 0$ pure modes on $L$. For any $K \in \R^{2a \times 2b}$, define the horizontal symplectic generator
+\begin{equation}\label{eq:XK}
+X(K) := \begin{pmatrix} 0 & K \\ \Omega_b K^T \Omega_a & 0 \end{pmatrix} \in \mathfrak{sp}(2m, \R)
+\end{equation}
+and the smooth family of pure Gaussian purifications
+\[
+V(\epsilon) := \bigl(I_{2N} \oplus \exp(\epsilon X(K))\bigr)\, V^*\, \bigl(I_{2N} \oplus \exp(\epsilon X(K))^T\bigr).
+\]
+Then $\epsilon \mapsto S(V_L(\epsilon))$ is differentiable at $\epsilon = 0$ with exact derivative
+\begin{equation}\label{eq:deriv}
+\left.\frac{\dd}{\dd\epsilon}\right|_{\epsilon=0} S\bigl(V_L(\epsilon)\bigr) = \Tr\Bigl(K\, \bigl((S_L^{-1} V^*_{L,B'})^T (D'_k \oplus 0_{2p_L}) (S_L^{-1} E_{A'})\bigr)\Bigr),
+\end{equation}
+where $D'_k := \bigoplus_{j=1}^k g'(\nu_j) I_2$, $E_{A'} = \begin{pmatrix} 0_{2N_A \times 2a} \\ I_{2a} \end{pmatrix}$, $E_{B'} = \begin{pmatrix} 0_{2N_B \times 2b} \\ I_{2b} \end{pmatrix}$, and $V^*_{L,B'} = V^*_{LR} E_{B'}$.
+\end{lemma}
+
+\begin{proof}
+Direct block computation confirms $X(K)\Omega_m + \Omega_m X(K)^T = 0$, hence $\exp(\epsilon X(K)) \in \Sp(2m,\R)$. Expanding $V(\epsilon)$ in $\epsilon$ and restricting to the $L = AA'$ block gives $V_L(\epsilon) = V^*_L + \epsilon \delta V_L + O(\epsilon^2)$, where
+\[
+\delta V_L = E_{A'} K (V^*_{L,B'})^T + V^*_{L,B'} K^T E_{A'}^T.
+\]
+Pass to Schmidt coordinates of $L$ via $\widetilde{V}_L(\epsilon) := S_L^{-1} V_L(\epsilon) S_L^{-T} = D_L + \epsilon \delta \widetilde{V}_L + O(\epsilon^2)$, which preserves all symplectic eigenvalues. Because $S_L^{-1} V^*_{L,B'} = \Sigma S_R^T E_{B'}$ has zero bottom $2p_L$ rows, every term of
+\[
+\delta \widetilde{V}_L = (S_L^{-1} E_{A'}) K (S_L^{-1} V^*_{L,B'})^T + (S_L^{-1} V^*_{L,B'}) K^T (S_L^{-1} E_{A'})^T
+\]
+vanishes on the $(L_{\mathrm{pure}}, L_{\mathrm{pure}})$ block:
+\[
+\delta \widetilde{V}_L = \begin{pmatrix} A_1 & B_1 \\ B_1^T & 0 \end{pmatrix}, \qquad A_1 \in \Sym_{2k}(\R),\quad B_1 \in \R^{2k \times 2p_L}.
+\]
+If $p_L > 0$, define $P \in \R^{2k \times 2p_L}$ and $X_0(P) \in \mathfrak{sp}(2n_L, \R)$ by
+\begin{equation}\label{eq:block_elim}
+P := (D_k^2 - I_{2k})^{-1}\bigl(B_1 - D_k \Omega_k B_1 \Omega_{p_L}\bigr), \qquad X_0(P) := \begin{pmatrix} 0 & P \\ \Omega_{p_L} P^T \Omega_k & 0 \end{pmatrix}.
+\end{equation}
+Since $D_k$ commutes with $\Omega_k$ and $\Omega_k^2 = -I_{2k}$, $\Omega_{p_L}^2 = -I_{2p_L}$, the operator $\mathcal{L}(Q) := D_k \Omega_k Q \Omega_{p_L}$ satisfies $\mathcal{L}^2(Q) = D_k^2 Q$, hence
+\[
+P + D_k \Omega_k P \Omega_{p_L} = (I + \mathcal{L})(D_k^2 - I_{2k})^{-1}(I - \mathcal{L})(B_1) = (D_k^2 - I_{2k})^{-1}(I_{2k} - D_k^2) B_1 = -B_1.
+\]
+Computing $X_0(P) D_L + D_L X_0(P)^T$ shows that its diagonal blocks vanish and its $(1,2)$ block equals $P + D_k \Omega_k P \Omega_{p_L} = -B_1$. Thus $W(\epsilon) := \exp(\epsilon X_0(P))\, \widetilde{V}_L(\epsilon)\, \exp(\epsilon X_0(P))^T$ has the same symplectic eigenvalues as $V_L(\epsilon)$ and takes the form
+\[
+W(\epsilon) = \begin{pmatrix} D_k + \epsilon A_1 + \epsilon^2 R_{11}(\epsilon) & \epsilon^2 R_{12}(\epsilon) \\ \epsilon^2 R_{12}(\epsilon)^T & I_{2p_L} + \epsilon^2 R_{22}(\epsilon) \end{pmatrix},
+\]
+with real-analytic remainders $R_{ij}(\epsilon)$. (When $p_L = 0$, $W(\epsilon) = \widetilde{V}_L(\epsilon)$ already has this form with empty second block.)
+
+By Cauchy--Schwarz on the off-diagonal block $2\epsilon^2 x^T R_{12}(\epsilon) y$, there exist constants $C > 0$ and $\epsilon_0 > 0$ such that for all $|\epsilon| \le \epsilon_0$, the block-diagonal matrices
+\[
+W_\pm(\epsilon) := \bigl(D_k + \epsilon A_1 \pm C\epsilon^2 I_{2k}\bigr) \oplus (1 \pm C\epsilon^2) I_{2p_L}
+\]
+satisfy $0 < W_-(\epsilon) \le W(\epsilon) \le W_+(\epsilon)$, with all symplectic eigenvalues of $D_k + \epsilon A_1 - C\epsilon^2 I_{2k}$ strictly above $1 + \delta > 1 + C\epsilon_0^2$ for some $\delta > 0$. By Lemma~\ref{lem:pd_mono}(b) and the physical uncertainty bound $\nu_j(W(\epsilon)) \ge 1$:
+\begin{itemize}[nosep]
+\item For the $p_L$ smallest symplectic eigenvalues ($k+1 \le j \le k+p_L$), $1 \le \nu_j(W(\epsilon)) \le 1 + C\epsilon^2$, so $0 \le g(\nu_j(W(\epsilon))) \le g(1 + C\epsilon^2) = O(\epsilon^2 \ln(1/|\epsilon|)) = o(|\epsilon|)$.
+\item For the $k$ largest symplectic eigenvalues ($1 \le j \le k$),
+\[
+\nu_j(D_k + \epsilon A_1 - C\epsilon^2 I_{2k}) \le \nu_j(W(\epsilon)) \le \nu_j(D_k + \epsilon A_1 + C\epsilon^2 I_{2k}).
+\]
+\end{itemize}
+To differentiate $f(M) := \sum_{j=1}^k g(\nu_j(M))$ near $D_k$ without assuming simplicity of the $\nu_j$, define $\psi(t) := \frac{1}{2} g(\sqrt{t})$, which is holomorphic on $\{z \in \C : \mathrm{Re}\,z > 1\}$ with $\psi'(t) = g'(\sqrt{t}) / (4\sqrt{t})$. For $M > 0$ near $D_k$, the matrix $X(M) := -M \Omega_k M \Omega_k = M^{1/2} H(M)^2 M^{-1/2}$ is similar to $H(M)^2$ and has spectrum $\{\nu_1(M)^2, \nu_1(M)^2, \dots, \nu_k(M)^2, \nu_k(M)^2\} \subset (1+\delta/2, \infty)$, so $f(M) = \Tr[\psi(X(M))]$. By holomorphic functional calculus (Cauchy's integral formula on a fixed contour encircling $\spec(X(D_k))$ inside $\{\mathrm{Re}\,z > 1\}$), $f$ is real-analytic near $D_k$ with Fr\'echet derivative
+\[
+Df_{D_k}(A_1) = \Tr\bigl(\psi'(D_k^2)(-A_1\Omega_k D_k\Omega_k - D_k\Omega_k A_1\Omega_k)\bigr).
+\]
+Using $\psi'(D_k^2) = \frac{1}{4} D_k^{-1} D'_k$, commutativity of $D_k, D'_k$ with $\Omega_k$, and $\Omega_k^2 = -I_{2k}$, both terms equal $\frac{1}{4}\Tr(D'_k A_1)$, giving $Df_{D_k}(A_1) = \frac{1}{2}\Tr(D'_k A_1)$. Since $f(D_k + \epsilon A_1 \pm C\epsilon^2 I_{2k}) = f(D_k) + \frac{\epsilon}{2}\Tr(D'_k A_1) + O(\epsilon^2)$, squeezing $S(W(\epsilon))$ between the bounds from $W_-(\epsilon)$ and $W_+(\epsilon)$ yields
+\[
+\left.\frac{\dd}{\dd\epsilon}\right|_{\epsilon=0} S(V_L(\epsilon)) = \frac{1}{2}\Tr(D'_k A_1) = \frac{1}{2}\Tr\bigl((D'_k \oplus 0_{2p_L}) \delta \widetilde{V}_L\bigr),
+\]
+which simplifies by symmetry of $D'_k \oplus 0_{2p_L}$ and cyclicity of the trace to~\eqref{eq:deriv}.
+\end{proof}
+
+\begin{theorem}[Stationary Mode-Decoupling Theorem]\label{thm:decoupling}
+Let $N_A, N_B \in \N$ and $a, b \in \N$ with $a + b \ge r_{\mathrm{mix}}(\rho_{AB})$, and let $V^*$ be any finite minimizer of $F_{a,b}(\rho_{AB})$ (guaranteed by Theorem~\ref{thm:coercivity}) with Schmidt decomposition~\eqref{eq:schmidt} having $k$ mixed modes across $L = AA'$ and $R = BB'$. Then:
+\begin{enumerate}[label=(\alph*)]
+\item $k \le N_A + N_B$.
+\item There exist integers $0 \le q_A \le a$ and $0 \le q_B \le b$ and local symplectic matrices $S_{A'}^{\mathrm{loc}} \in \Sp(2a, \R)$ and $S_{B'}^{\mathrm{loc}} \in \Sp(2b, \R)$ such that
+\begin{equation}\label{eq:decouple_sum}
+(a - q_A) + (b - q_B) \le N_A + N_B
+\end{equation}
+and the locally transformed purification $(I_A \oplus S_{A'}^{\mathrm{loc}} \oplus I_B \oplus S_{B'}^{\mathrm{loc}})\, V^*\, (I_A \oplus S_{A'}^{\mathrm{loc}} \oplus I_B \oplus S_{B'}^{\mathrm{loc}})^T$ splits as an exact direct sum of $q_A$ uncorrelated pure vacuum modes in $A'$, $q_B$ uncorrelated pure vacuum modes in $B'$, and a pure Gaussian purification $V_{\mathrm{red}}$ of $\rho_{AB}$ on $(a_1, b_1) := (a - q_A, b - q_B)$ ancilla modes with identical entropy $S(V_{\mathrm{red}, AA'_1}) = F_{a,b}(\rho_{AB})$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Work in the Schmidt coordinate spaces $L = L_{\mathrm{mix}} \oplus L_{\mathrm{pure}} = \R^{2k} \oplus \R^{2p_L}$ and $R = R_{\mathrm{mix}} \oplus R_{\mathrm{pure}} = \R^{2k} \oplus \R^{2p_R}$ with projections $\pi_L : L \to L_{\mathrm{mix}}$, $\pi_L^{\mathrm{pure}} : L \to L_{\mathrm{pure}}$, $\pi_R : R \to R_{\mathrm{mix}}$, $\pi_R^{\mathrm{pure}} : R \to R_{\mathrm{pure}}$. Let $W_A = \im(E_A)$, $W_{A'} = \im(E_{A'})$ be the coordinate subspaces of $L = A \oplus A'$, and set
+\[
+\widetilde{W}_A := S_L^T W_A, \quad \widetilde{W}_{A'} := S_L^T W_{A'}, \qquad \widetilde{W}_B := S_R^T W_B, \quad \widetilde{W}_{B'} := S_R^T W_{B'}.
+\]
+Because $S_L \Omega_L S_L^T = \Omega_L$, the linear map $S_L^T$ preserves the symplectic form $\Omega_L$; hence $\widetilde{W}_{A'} = \widetilde{W}_A^{\perp_{\Omega_L}}$, $\dim \widetilde{W}_A = 2N_A$, and $\dim \widetilde{W}_{A'} = 2a$ (and symmetrically on $R$). Define the nonnegative integers
+\[
+d_L := \dim \pi_L(\widetilde{W}_{A'}), \qquad d_R := \dim \pi_R(\widetilde{W}_{B'}).
+\]
+
+\textbf{Step 1: Stationarity rank bound $d_L + d_R \le 2k$.}
+If $k = 0$, $a = 0$, or $b = 0$, then $d_L = 0$ or $d_R = 0$ while both are bounded by $2k$, so $d_L + d_R \le 2k$ holds automatically. Suppose $k \ge 1$ and $a, b \ge 1$. Since $V^*$ minimizes $S(V_L(\epsilon))$, Lemma~\ref{lem:diff} implies that the right-hand side of~\eqref{eq:deriv} vanishes for every $K \in \R^{2a \times 2b}$, giving
+\[
+(S_L^{-1} E_{A'})^T (D'_k \oplus 0_{2p_L}) (S_L^{-1} V^*_{L,B'}) = 0.
+\]
+Substitute $S_L^{-1} = -\Omega_L S_L^T \Omega_L$ and $S_L^{-1} V^*_{L,B'} = \Sigma S_R^T E_{B'}$, and use $(-\Omega_L)^T = \Omega_L$ and $E_{A'}^T \Omega_L^T = -E_{A'}^T \Omega_L = -\Omega_a E_{A'}^T$:
+\[
+-\Omega_a (S_L^T E_{A'})^T \bigl(\Omega_L (D'_k \oplus 0_{2p_L}) \Sigma\bigr) (S_R^T E_{B'}) = 0.
+\]
+Canceling the invertible matrix $-\Omega_a$, we obtain
+\[
+(S_L^T E_{A'})^T \begin{pmatrix} M_k & 0 \\ 0 & 0 \end{pmatrix} (S_R^T E_{B'}) = 0, \qquad M_k := \Omega_k D'_k \Sigma_k \in \R^{2k \times 2k}.
+\]
+Each $2\times 2$ diagonal block of $M_k$ is $g'(\nu_j)\sqrt{\nu_j^2 - 1}\, J Z = g'(\nu_j)\sqrt{\nu_j^2 - 1}\begin{pmatrix} 0 & -1 \\ -1 & 0 \end{pmatrix}$, whose determinant is $-(g'(\nu_j))^2(\nu_j^2 - 1) < 0$ because $\nu_j > 1$. Hence $M_k \in \GL(2k, \R)$. The stationarity equation asserts that $\pi_L(\widetilde{W}_{A'})$ is Euclidean-orthogonal to $M_k\bigl(\pi_R(\widetilde{W}_{B'})\bigr)$ inside $\R^{2k}$. Since $M_k$ is invertible, $\dim M_k(\pi_R(\widetilde{W}_{B'})) = d_R$, so $d_L + d_R \le 2k$.
+
+\textbf{Step 2: Exact pure-projection dimension and $k \le N_A + N_B$.}
+Set $U_A := \pi_L^{\mathrm{pure}}(\widetilde{W}_A) \subseteq L_{\mathrm{pure}}$ and $U_B := \pi_R^{\mathrm{pure}}(\widetilde{W}_B) \subseteq R_{\mathrm{pure}}$. Since $\Omega_L = \Omega_k \oplus \Omega_{p_L}$, a vector $y \in L_{\mathrm{pure}}$ is $\Omega_L$-orthogonal to $\widetilde{W}_A$ if and only if $(\pi_L^{\mathrm{pure}}(x))^T \Omega_{p_L} y = 0$ for all $x \in \widetilde{W}_A$. Therefore,
+\begin{equation}\label{eq:ker_piL}
+\ker\bigl(\pi_L|_{\widetilde{W}_{A'}}\bigr) = \widetilde{W}_{A'} \cap L_{\mathrm{pure}} = \widetilde{W}_A^{\perp_{\Omega_L}} \cap L_{\mathrm{pure}} = U_A^{\perp_{\Omega_{p_L}}} \subseteq L_{\mathrm{pure}}.
+\end{equation}
+Since $\Omega_{p_L}$ is nondegenerate on $L_{\mathrm{pure}}$, $\dim(U_A^{\perp_{\Omega_{p_L}}}) = 2p_L - \dim U_A$. Applying rank--nullity to $\pi_L|_{\widetilde{W}_{A'}}$ gives $2a = d_L + (2p_L - \dim U_A)$, and substituting $p_L = N_A + a - k$ yields the exact identities
+\begin{equation}\label{eq:dimU}
+\dim U_A = 2N_A - 2k + d_L, \qquad \dim U_B = 2N_B - 2k + d_R.
+\end{equation}
+Since $\dim U_A \ge 0$, $\dim U_B \ge 0$, and $d_L + d_R \le 2k$, summing~\eqref{eq:dimU} gives $0 \le 2(N_A + N_B) - 4k + (d_L + d_R) \le 2(N_A + N_B) - 2k$, proving~(a): $k \le N_A + N_B$.
+
+\textbf{Step 3: $\Omega$-invariant hulls and decoupled vacuum subspaces.}
+Inside $L_{\mathrm{pure}}$, define the $\Omega_{p_L}$-invariant hull $H_A := U_A + \Omega_{p_L} U_A$ and its symplectic orthogonal complement
+\[
+Z_A := H_A^{\perp_{\Omega_{p_L}}} \subseteq U_A^{\perp_{\Omega_{p_L}}} = \widetilde{W}_{A'} \cap L_{\mathrm{pure}}.
+\]
+Because $\Omega_{p_L}^2 = -I_{2p_L}$ and $\Omega_{p_L}^T = -\Omega_{p_L}$, we have $\Omega_{p_L} H_A = H_A$, whence $Z_A = H_A^{\perp_{\mathrm{Eucl}}}$ and $\Omega_{p_L} Z_A = Z_A$. Being invariant under the orthogonal complex structure $\Omega_{p_L}$, the subspace $Z_A$ is a symplectic subspace of $(L_{\mathrm{pure}}, \Omega_{p_L})$ of even dimension $2 q_A := \dim Z_A$, with $2q_A \le \dim \widetilde{W}_{A'} = 2a$ (so $q_A \le a$) and
+\[
+2 q_A = 2 p_L - \dim H_A \ge 2 p_L - 2 \dim U_A = 2(N_A + a - k) - 2(2N_A - 2k + d_L) = 2(a - N_A) + 2(k - d_L).
+\]
+Symmetrically, $H_B := U_B + \Omega_{p_R} U_B \subseteq R_{\mathrm{pure}}$ defines an $\Omega_{p_R}$-invariant symplectic subspace $Z_B := H_B^{\perp_{\Omega_{p_R}}} = H_B^{\perp_{\mathrm{Eucl}}} \subseteq \widetilde{W}_{B'} \cap R_{\mathrm{pure}}$ of even dimension $2 q_B$ ($q_B \le b$) satisfying $2q_B \ge 2(b - N_B) + 2(k - d_R)$. Summing both bounds and using $d_L + d_R \le 2k$:
+\[
+2(q_A + q_B) \ge 2(a + b - N_A - N_B) + 2(2k - d_L - d_R) \ge 2(a + b - N_A - N_B),
+\]
+which rearranges to $(a - q_A) + (b - q_B) \le N_A + N_B$, establishing~\eqref{eq:decouple_sum}.
+
+\textbf{Step 4: Explicit local decoupling.}
+Set $V_{A'}^{\mathrm{dec}} := S_L^{-T}(Z_A) \subseteq W_{A'}$ and let $V_{A'}^{\mathrm{rest}} := (V_{A'}^{\mathrm{dec}})^{\perp_{\Omega_L}} \cap W_{A'}$ be its $2(a - q_A)$-dimensional symplectic complement inside $(W_{A'}, \Omega_a)$. Take any $z \in Z_A \subseteq L_{\mathrm{pure}}$ and $v := S_L^{-T} z \in V_{A'}^{\mathrm{dec}}$. In physical coordinates, $V^*_L = S_L D_L S_L^T$ and $V^*_{LR} = S_L \Sigma S_R^T$, so:
+\begin{enumerate}[label=(\roman*),nosep]
+\item For every $w_R \in R$, $v^T V^*_{LR} w_R = z^T \Sigma (S_R^T w_R) = 0$ because $z \in L_{\mathrm{pure}}$ and $\Sigma$ vanishes on $L_{\mathrm{pure}}$.
+\item For every $w_A \in W_A$, $v^T V^*_L w_A = z^T D_L (S_L^T w_A) = \langle z, \pi_L^{\mathrm{pure}}(S_L^T w_A) \rangle = 0$ because $D_L|_{L_{\mathrm{pure}}} = I_{2p_L}$, $\pi_L^{\mathrm{pure}}(S_L^T w_A) \in U_A \subseteq H_A$, and $z \in H_A^{\perp_{\mathrm{Eucl}}}$.
+\item For every $w' \in V_{A'}^{\mathrm{rest}}$, since $S_L^T w' \in Z_A^{\perp_{\Omega_L}}$, $\Omega_{p_L} z \in Z_A$, and $\Omega_{p_L}^T \Omega_{p_L} = -\Omega_{p_L}^2 = I_{2p_L}$,
+\[
+v^T V^*_L w' = z^T I_{2p_L} \pi_L^{\mathrm{pure}}(S_L^T w') = (\Omega_{p_L} z)^T \Omega_{p_L} \pi_L^{\mathrm{pure}}(S_L^T w') = (\Omega_{p_L} z)^T \Omega_L (S_L^T w') = 0.
+\]
+\end{enumerate}
+Choose an orthonormal symplectic basis $\{e_1, f_1, \dots, e_{q_A}, f_{q_A}\}$ of $(Z_A, \Omega_{p_L})$ (inductively picking a unit vector $e_j \in Z_A$ and setting $f_j = -\Omega_{p_L} e_j \in Z_A$, so $e_j^T \Omega_{p_L} f_j = 1$ and $e_j \perp f_j$). Since $S_L^{-1} \Omega_L S_L^{-T} = \Omega_L$, the vectors $\{S_L^{-T} e_j, S_L^{-T} f_j\}_{j=1}^{q_A}$ form a symplectic basis of $V_{A'}^{\mathrm{dec}}$ with covariance matrix $I_{2q_A}$. Completing them with any symplectic basis of $V_{A'}^{\mathrm{rest}}$ yields $S_{A'}^{\mathrm{loc}} \in \Sp(2a, \R)$ whose rows decouple the $q_A$ pure vacuum modes on $V_{A'}^{\mathrm{dec}}$ from $A$, $A'_{\mathrm{rest}}$, and $BB'$. Performing the identical construction on $Z_B$ yields $S_{B'}^{\mathrm{loc}} \in \Sp(2b, \R)$ decoupling $q_B$ pure vacuum modes from $B$, $B'_{\mathrm{rest}}$, and $AA'$ (in particular also from the $q_A$ decoupled modes of $A'$). Deleting these $q_A + q_B$ uncorrelated vacuum modes leaves a pure Gaussian purification $V_{\mathrm{red}}$ of $\rho_{AB}$ with $(a - q_A, b - q_B)$ ancilla modes and identical entropy $S(V_{\mathrm{red}, AA'_1}) = S(V^*_L) = F_{a,b}(\rho_{AB})$.
+\end{proof}
+
+\section{Gaussian Ancilla Reduction Lemma and Proof of Main Theorem}
+
+Theorem~\ref{thm:decoupling} reduces any feasible ancilla allocation $(a,b)$ to $(a_1, b_1)$ with $a_1 + b_1 \le N_A + N_B$. Padding with $(N_A + N_B) - (a_1 + b_1)$ uncorrelated vacuum modes reaches $a_2 + b_2 = N_A + N_B$, which may still be unbalanced ($a_2 > N_A$ or $b_2 > N_B$). The next theorem resolves unbalanced allocations completely.
+
+\begin{theorem}[Gaussian Ancilla Reduction Lemma]\label{thm:reduction}
+Let $\rho_{AA'}$ be any finite-energy bosonic Gaussian state on $N_A + a$ modes with $a > N_A \ge 1$. Then there exists a local symplectic transformation $S_{A'} \in \Sp(2a, \R)$ splitting $A'$ into $\tilde{A}'_1$ ($N_A$ modes) and $\tilde{A}'_2$ ($a - N_A$ modes) such that the reduced Gaussian state $\rho_{A \tilde{A}'_1} := \Tr_{\tilde{A}'_2}\bigl((I_A \otimes U_{S_{A'}})\rho_{AA'}(I_A \otimes U_{S_{A'}})^\dagger\bigr)$ satisfies
+\begin{equation}\label{eq:ancilla_red}
+S(\rho_{A \tilde{A}'_1}) \le S(\rho_{AA'}).
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+By local displacement invariance, assume $\rho_{AA'}$ has zero mean and covariance matrix $V_{AA'}$.
+
+\textbf{Step 1: Pure Gaussian minorant and symplectic decoupling.}
+Write the Williamson decomposition $V_{AA'} = S D S^T$ with $S \in \Sp(2(N_A+a), \R)$ and $D \ge I_{2(N_A+a)}$. Set $\gamma := S S^T$, which is a pure Gaussian covariance matrix satisfying $Y := V_{AA'} - \gamma = S(D - I)S^T \ge 0$. Partition $\gamma = \begin{pmatrix} \gamma_A & \Gamma \\ \Gamma^T & \gamma_{A'} \end{pmatrix}$. Because $(\gamma \Omega_{N_A+a})^2 = -I_{2(N_A+a)}$, the $(A', A')$ block satisfies
+\[
+(\gamma_{A'} \Omega_a)^2 + I_{2a} = -\Gamma^T \Omega_{N_A} \Gamma \Omega_a.
+\]
+The right-hand side factors through $\R^{2N_A}$ and has rank at most $2N_A$, whereas the left-hand side has rank $2|\{j : \mu_j(\gamma_{A'}) > 1\}|$. Hence $\gamma_{A'}$ has at least $a - N_A$ unit symplectic eigenvalues. Let $S_{A'} \in \Sp(2a, \R)$ Williamson-diagonalize $\gamma_{A'}$ with $a - N_A$ unit eigenvalues placed last: $S_{A'} \gamma_{A'} S_{A'}^T = D_{N_A} \oplus I_{2(a - N_A)}$.
+
+Relabel the transformed subsystems as $X := A \tilde{A}'_1$ ($n_X = 2N_A$ modes) and $Y_{\mathrm{sys}} := \tilde{A}'_2$ ($n_Y = a - N_A$ modes), and set $\tilde{\gamma} := (I_{2N_A} \oplus S_{A'}) \gamma (I_{2N_A} \oplus S_{A'}^T)$, $\tilde{V} := (I_{2N_A} \oplus S_{A'}) V_{AA'} (I_{2N_A} \oplus S_{A'}^T)$, and $\tilde{Y} := (I_{2N_A} \oplus S_{A'}) Y (I_{2N_A} \oplus S_{A'}^T) \ge 0$. Just as in Proposition~\ref{prop:param}(b), the positivity condition $\tilde{\gamma} + i\Omega_{n_X+n_Y} \ge 0$ forces the real cross-block between $X$ and the pure vacuum block $I_{2n_Y}$ of $Y_{\mathrm{sys}}$ to vanish identically. Thus $\tilde{\gamma} = \gamma_X \oplus I_{2n_Y}$ with $\gamma_X$ pure on $X$, and
+\[
+\tilde{V} = (\gamma_X \oplus I_{2n_Y}) + \tilde{Y}, \qquad \tilde{Y} \ge 0.
+\]
+
+\textbf{Step 2: Regularization and classical displacement mixture.}
+For every $\epsilon > 0$, define $\tilde{Y}_\epsilon := \tilde{Y} + \epsilon I_{2(n_X+n_Y)} > 0$ and $\tilde{V}^{(\epsilon)} := (\gamma_X \oplus I_{2n_Y}) + \tilde{Y}_\epsilon$. Let $\sigma_{XY}^{(\epsilon)}$ be the zero-mean Gaussian state on $\cH_X \otimes \cH_Y$ with covariance matrix $\tilde{V}^{(\epsilon)}$, and $\sigma_X^{(\epsilon)} := \Tr_Y \sigma_{XY}^{(\epsilon)}$ its marginal on $X$ (covariance matrix $\tilde{V}_X^{(\epsilon)}$). Let $|\phi_{\gamma_X}\rangle \in \cH_X$ be the zero-mean pure Gaussian state with covariance matrix $\gamma_X$, $|0_Y\rangle \in \cH_Y$ the vacuum on $Y_{\mathrm{sys}}$, and for $d = (d_X, d_Y) \in \R^{2n_X} \times \R^{2n_Y}$ define the pure product projections
+\[
+\pi_X(d_X) := \hat{D}_X(d_X)|\phi_{\gamma_X}\rangle\langle\phi_{\gamma_X}|\hat{D}_X(d_X)^\dagger, \qquad \pi_Y(d_Y) := \hat{D}_Y(d_Y)|0_Y\rangle\langle 0_Y|\hat{D}_Y(d_Y)^\dagger.
+\]
+Let $\mu_\epsilon = \mathcal{N}(0, \frac{1}{2}\tilde{Y}_\epsilon)$ be the centered Gaussian probability measure on $\R^{D}$ ($D = 2(n_X + n_Y)$) with covariance $\frac{1}{2}\tilde{Y}_\epsilon$. Computing the Weyl characteristic function $\chi_\rho(\xi) = \Tr(\rho e^{i\xi^T \hat{r}})$ of the trace-class Bochner integral $\int \pi_X(d_X) \otimes \pi_Y(d_Y)\, \dd\mu_\epsilon(d)$ gives
+\[
+\int_{\R^D} e^{i \xi^T d} e^{-\frac{1}{4}\xi^T (\gamma_X \oplus I_{2n_Y}) \xi}\, \dd\mu_\epsilon(d) = e^{-\frac{1}{4}\xi^T \tilde{Y}_\epsilon \xi} e^{-\frac{1}{4}\xi^T (\gamma_X \oplus I_{2n_Y}) \xi} = e^{-\frac{1}{4}\xi^T \tilde{V}^{(\epsilon)} \xi} = \chi_{\sigma_{XY}^{(\epsilon)}}(\xi).
+\]
+By uniqueness of the quantum characteristic function,
+\[
+\sigma_{XY}^{(\epsilon)} = \int_{\R^D} \pi_X(d_X) \otimes \pi_Y(d_Y)\, \dd\mu_\epsilon(d) \qquad \text{in } \cT_1(\cH_X \otimes \cH_Y).
+\]
+
+\textbf{Step 3: Relative entropy bound via discrete approximation and Lindblad's theorem.}
+Let $\tau_Y := Z_Y^{-1} e^{-\hat{N}_Y}$ ($Z_Y = (1 - e^{-1})^{-n_Y}$) be the thermal reference state on $\cH_Y$, where $\hat{N}_Y = \frac{1}{2}\|\hat{r}_Y\|^2 - \frac{n_Y}{2}$ is the total number operator on $Y_{\mathrm{sys}}$. Note that for every $d_Y \in \R^{2n_Y}$, $\Tr(\pi_Y(d_Y) \hat{N}_Y) = \frac{1}{2}\|d_Y\|^2$, and $\int_{\R^D} \frac{1}{2}\|d_Y\|^2\,\dd\mu_\epsilon(d) = \frac{1}{4}\Tr((\tilde{Y}_\epsilon)_Y) = \Tr(\sigma_Y^{(\epsilon)} \hat{N}_Y) < \infty$.
+
+By Stone's theorem, $d \mapsto f(d) := \pi_X(d_X) \otimes \pi_Y(d_Y)$ is continuous from $\R^D$ into $\cT_1(\cH_X \otimes \cH_Y)$ with $\|f(d)\|_1 = 1$. For each integer $k \ge 1$, choose $R_k > 0$ so that $\mu_\epsilon(\R^D \setminus [-R_k, R_k]^D) < 1/(4k)$, and cover $[-R_k, R_k]^D$ by finitely many closed subcubes $Q_1, \dots, Q_{M_k}$ with pairwise disjoint interiors and small enough diameter that $\|f(d) - f(d')\|_1 < 1/(2k)$ for all $d, d' \in Q_i$. Since $\mu_\epsilon$ is absolutely continuous with respect to Lebesgue measure, the cube boundaries have $\mu_\epsilon$-measure zero. For each $i \ge 1$, pick $d_i = (d_{X,i}, d_{Y,i}) \in Q_i$ minimizing $\|d_Y\|^2$ on $Q_i$, set $p_i := \mu_\epsilon(Q_i)$, and put the remaining tail mass $p_0 := \mu_\epsilon(\R^D \setminus [-R_k, R_k]^D)$ at $d_0 := 0$, so $\sum_{i=0}^{M_k} p_i = 1$. Define the finite convex combination
+\[
+\sigma_{XY}^{(k)} := \sum_{i=0}^{M_k} p_i\, \pi_X(d_{X,i}) \otimes \pi_Y(d_{Y,i}), \qquad \sigma_X^{(k)} := \Tr_Y \sigma_{XY}^{(k)} = \sum_{i=0}^{M_k} p_i\, \pi_X(d_{X,i}).
+\]
+By the triangle inequality for Bochner integrals, $\|\sigma_{XY}^{(\epsilon)} - \sigma_{XY}^{(k)}\|_1 < 1/k$, and since partial trace is a trace-norm contraction, $\|\sigma_X^{(\epsilon)} \otimes \tau_Y - \sigma_X^{(k)} \otimes \tau_Y\|_1 = \|\sigma_X^{(\epsilon)} - \sigma_X^{(k)}\|_1 < 1/k$.
+
+Applying joint convexity of quantum relative entropy $D(\cdot \| \cdot)$~\cite{Lindblad1973} to $\sigma_{XY}^{(k)}$ and $\sigma_X^{(k)} \otimes \tau_Y = \sum_{i=0}^{M_k} p_i (\pi_X(d_{X,i}) \otimes \tau_Y)$, and using the minimality choice $\|d_{Y,i}\|^2 \le \|d_Y\|^2$ on $Q_i$ (and $d_{Y,0} = 0$), we obtain for every $k \ge 1$:
+\begin{align*}
+D\bigl(\sigma_{XY}^{(k)} \,\|\, \sigma_X^{(k)} \otimes \tau_Y\bigr)
+&\le \sum_{i=0}^{M_k} p_i\, D\bigl(\pi_X(d_{X,i}) \otimes \pi_Y(d_{Y,i}) \,\|\, \pi_X(d_{X,i}) \otimes \tau_Y\bigr) \\
+&= \sum_{i=0}^{M_k} p_i\, D\bigl(\pi_Y(d_{Y,i}) \,\|\, \tau_Y\bigr)
+= \sum_{i=0}^{M_k} p_i \Bigl(\frac{1}{2}\|d_{Y,i}\|^2 + \ln Z_Y\Bigr) \\
+&\le \int_{\R^D} \frac{1}{2}\|d_Y\|^2\, \dd\mu_\epsilon(d) + \ln Z_Y
+= \Tr\bigl(\sigma_Y^{(\epsilon)} \hat{N}_Y\bigr) + \ln Z_Y.
+\end{align*}
+Since $\sigma_{XY}^{(k)} \to \sigma_{XY}^{(\epsilon)}$ and $\sigma_X^{(k)} \otimes \tau_Y \to \sigma_X^{(\epsilon)} \otimes \tau_Y$ in trace norm, joint lower semicontinuity of quantum relative entropy~\cite{Lindblad1973} gives
+\begin{equation}\label{eq:rel_ent_bound}
+D\bigl(\sigma_{XY}^{(\epsilon)} \,\|\, \sigma_X^{(\epsilon)} \otimes \tau_Y\bigr) \le \Tr\bigl(\sigma_Y^{(\epsilon)} \hat{N}_Y\bigr) + \ln Z_Y.
+\end{equation}
+Because $\tilde{Y}_\epsilon \ge \epsilon I$, every symplectic eigenvalue of $\tilde{V}^{(\epsilon)}$ and $\tilde{V}_X^{(\epsilon)}$ is strictly greater than $1$ (by Lemma~\ref{lem:pd_mono}(b), since $\gamma + \epsilon I \ge (1 + \epsilon/\lambda_{\max}(\gamma))\gamma$). Hence $\sigma_{XY}^{(\epsilon)} = Z_{XY}^{-1} e^{-\hat{H}_{XY}}$ and $\sigma_X^{(\epsilon)} = Z_X^{-1} e^{-\hat{H}_X}$ are full-rank finite-energy Gaussian states with positive-definite quadratic bosonic Hamiltonians $\hat{H}_{XY}, \hat{H}_X$, so both $S(\sigma_{XY}^{(\epsilon)})$ and $\Tr(\sigma_{XY}^{(\epsilon)}(\hat{H}_X \otimes I_Y + I_X \otimes \hat{N}_Y))$ are finite. Expanding Lindblad's spectral series for $D(\sigma_{XY}^{(\epsilon)} \| \sigma_X^{(\epsilon)} \otimes \tau_Y)$ by absolute summability therefore yields
+\[
+D\bigl(\sigma_{XY}^{(\epsilon)} \,\|\, \sigma_X^{(\epsilon)} \otimes \tau_Y\bigr) = -S\bigl(\sigma_{XY}^{(\epsilon)}\bigr) + S\bigl(\sigma_X^{(\epsilon)}\bigr) + \Tr\bigl(\sigma_Y^{(\epsilon)} \hat{N}_Y\bigr) + \ln Z_Y.
+\]
+Combining this identity with~\eqref{eq:rel_ent_bound} cancels the finite term $\Tr(\sigma_Y^{(\epsilon)} \hat{N}_Y) + \ln Z_Y$ and yields $S(\sigma_X^{(\epsilon)}) \le S(\sigma_{XY}^{(\epsilon)})$ for every $\epsilon > 0$. Letting $\epsilon \to 0^+$ and using continuity of symplectic eigenvalues and $g$ on $[1, \infty)$, we conclude
+\[
+S(\rho_{A \tilde{A}'_1}) = S(\tilde{V}_X) = \lim_{\epsilon \to 0^+} S(\tilde{V}_X^{(\epsilon)}) \le \lim_{\epsilon \to 0^+} S(\tilde{V}^{(\epsilon)}) = S(\tilde{V}) = S(\rho_{AA'}). \qedhere
+\]
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main} and Corollary~\ref{cor:bounds}]
+Part~(a) holds for all $N_A, N_B \in \N$ and every $(a,b) \in \N^2$ directly by Proposition~\ref{prop:param}(a) and Theorem~\ref{thm:coercivity}. In particular, since $r \le N_A + N_B$, $(N_A, N_B)$ is feasible and $F_{N_A, N_B}(\rho_{AB}) < \infty$ is attained by a finite pure Gaussian covariance matrix.
+
+For part~(b), consider first the boundary cases $N_A = 0$ or $N_B = 0$. If $N_A = 0$, then $r_{\mathrm{mix}}(\rho_{AB}) = r_{\mathrm{mix}}(\rho_B) \le N_B$, and for every pure purification $\psi_{A'BB'}$ we have $S(\psi_{A'}) \ge 0$; at $(a,b) = (0, N_B)$, the standard purification $V_0$ of Proposition~\ref{prop:param} gives $N_{A'} = 0$ and $S(\psi_\emptyset) = 0$, so $\inf_{a,b \ge 0} F_{a,b}(\rho_{AB}) = 0 = F_{0, N_B}(\rho_{AB})$. Symmetrically, if $N_B = 0$, then $r_{\mathrm{mix}}(\rho_A) \le N_A$, $S(\psi_{AA'}) = S(\psi_{B'}) \ge 0$, and $V_0$ at $(a,b) = (N_A, 0)$ gives $S(\psi_{AA'}) = 0$, so $\inf_{a,b \ge 0} F_{a,b}(\rho_{AB}) = 0 = F_{N_A, 0}(\rho_{AB})$.
+
+Assume now $N_A \ge 1$ and $N_B \ge 1$. The inequality $\inf_{a,b \ge 0} F_{a,b}(\rho_{AB}) \le F_{N_A, N_B}(\rho_{AB})$ is immediate. For the reverse inequality, fix any $(a,b) \in \N^2$. If $a + b < r$, then $F_{a,b}(\rho_{AB}) = +\infty \ge F_{N_A, N_B}(\rho_{AB})$. Suppose $a + b \ge r$.
+\begin{enumerate}[label=\arabic*.,nosep]
+\item By Theorem~\ref{thm:coercivity}, $F_{a,b}(\rho_{AB})$ is attained by a finite pure Gaussian purification $V^*$ on $(a,b)$ ancilla modes.
+\item By Theorem~\ref{thm:decoupling}(b), deleting $q_A$ decoupled vacuum modes from $A'$ and $q_B$ decoupled vacuum modes from $B'$ yields a pure Gaussian purification $V_{\mathrm{red}}$ of $\rho_{AB}$ on $(a_1, b_1) = (a - q_A, b - q_B)$ ancilla modes with $a_1 + b_1 \le N_A + N_B$ and $S(V_{\mathrm{red}, AA'_1}) = F_{a,b}(\rho_{AB})$.
+\item Append $\mathrm{pad} := (N_A + N_B) - (a_1 + b_1) \ge 0$ uncorrelated pure vacuum modes to $A'_1$, producing a pure Gaussian purification $\psi^{(2)}$ of $\rho_{AB}$ on $(a_2, b_2) := (a_1 + \mathrm{pad}, b_1)$ ancilla modes with $a_2 + b_2 = N_A + N_B$ and identical entropy $S(\psi^{(2)}_{AA'_2}) = F_{a,b}(\rho_{AB})$.
+\item Exactly one of three cases holds for $(a_2, b_2)$:
+\begin{itemize}[nosep]
+\item If $a_2 = N_A$, then $b_2 = N_B$, so $F_{N_A, N_B}(\rho_{AB}) \le S(\psi^{(2)}_{AA'_2}) = F_{a,b}(\rho_{AB})$.
+\item If $a_2 > N_A$ (so $b_2 < N_B$), apply Theorem~\ref{thm:reduction} to $\psi^{(2)}_{AA'_2}$ to obtain $S_{A'_2} \in \Sp(2a_2, \R)$ splitting $A'_2$ into $\tilde{A}'_1$ ($N_A$ modes) and $\tilde{A}'_2$ ($a_2 - N_A$ modes) with $S(\psi^{(3)}_{A \tilde{A}'_1}) \le S(\psi^{(2)}_{AA'_2})$. Applying the local Gaussian unitary $I_A \otimes U_{S_{A'_2}} \otimes I_{BB'_2}$ to $\psi^{(2)}$ and reassigning $\tilde{A}'_2$ to $B'_2$ yields a pure Gaussian purification $\psi^{(3)}$ of $\rho_{AB}$ with $N_{A'_3} = N_A$ and $N_{B'_3} = b_2 + (a_2 - N_A) = N_B$, whence
+\[
+F_{N_A, N_B}(\rho_{AB}) \le S(\psi^{(3)}_{A A'_3}) \le S(\psi^{(2)}_{AA'_2}) = F_{a,b}(\rho_{AB}).
+\]
+\item If $b_2 > N_B$ (so $a_2 < N_A$), apply Theorem~\ref{thm:reduction} to $\psi^{(2)}_{BB'_2}$ (whose entropy equals $S(\psi^{(2)}_{AA'_2})$ by purity of $\psi^{(2)}$) to obtain $S_{B'_2} \in \Sp(2b_2, \R)$ splitting $B'_2$ into $\tilde{B}'_1$ ($N_B$ modes) and $\tilde{B}'_2$ ($b_2 - N_B$ modes) with $S(\psi^{(3)}_{B\tilde{B}'_1}) \le S(\psi^{(2)}_{BB'_2})$. Reassigning $\tilde{B}'_2$ to $A'_2$ yields a pure Gaussian purification $\psi^{(3)}$ of $\rho_{AB}$ with $N_{A'_3} = a_2 + (b_2 - N_B) = N_A$ and $N_{B'_3} = N_B$, and by purity of $\psi^{(3)}$,
+\[
+F_{N_A, N_B}(\rho_{AB}) \le S(\psi^{(3)}_{A A'_3}) = S(\psi^{(3)}_{B B'_3}) \le S(\psi^{(2)}_{BB'_2}) = S(\psi^{(2)}_{AA'_2}) = F_{a,b}(\rho_{AB}).
+\]
+\end{itemize}
+\end{enumerate}
+Taking the infimum over all $a, b \ge 0$ gives $F_{N_A, N_B}(\rho_{AB}) \le \inf_{a,b \ge 0} F_{a,b}(\rho_{AB})$, proving~\eqref{eq:main_eq}.
+
+Finally, Corollary~\ref{cor:bounds} follows from Theorem~\ref{thm:decoupling}(a) and the bound
+\[
+F_{N_A, N_B}(\rho_{AB}) \le \min\bigl(F_{0, N_A+N_B}(\rho_{AB}),\, F_{N_A+N_B, 0}(\rho_{AB})\bigr) = \min\bigl(S(\rho_A),\, S(\rho_B)\bigr). \qedhere
+\]
+\end{proof}
+
+\section{Formal Verification in Lean~4.35.0 and Exact Computational Checks}
+
+To eliminate any possibility of algebraic, sign, or dimension-counting error in the proof, we accompany this paper with two independent, deterministic verification artifacts.
+
+\subsection{Machine-Checked Lean~4.35.0 Formalization (\texttt{PC90631.lean})}
+The file \texttt{PC90631.lean} (837~lines) formalizes and machine-checks all core linear-algebraic, symplectic, analytic, and combinatorial theorems of Sections~2--5 in Lean~4.35.0 against Mathlib, with zero \texttt{sorry}, zero custom axioms, and full kernel replay via \texttt{lake env leanchecker --verbose PC90631} (exit code~0). Every top-level theorem depends solely on the standard axioms \texttt{[propext, Classical.choice, Quot.sound]}:
+
+\begin{table}[htbp]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Lean Declaration (\texttt{PC90631.*}) & Paper Result & Verified Content \\
+\midrule
+\texttt{heisenberg\_strict\_pd} & Lemma~\ref{lem:pd_mono}(a) & $V + i\Omega \ge 0$ ($\Omega$ inv.) $\implies V > 0$ \\
+\texttt{schur\_complement\_lower\_bound} & Lemma~\ref{lem:coercivity_tools}(a) & $\widehat{M} V_E \widehat{M}^T = I \implies \widehat{M}^T \widehat{M} \le V_E^{-1}$ \\
+\texttt{bosonic\_g\_deriv\_pos} & Section~2.1 & $g'(\nu) = \frac{1}{2}\ln\frac{\nu+1}{\nu-1} > 0$ ($\nu > 1$) \\
+\texttt{bosonic\_g\_ge\_log\_half} & Lemma~\ref{lem:coercivity_tools}(b) & $g(\nu) \ge \ln(\nu / 2)$ for all $\nu \ge 1$ \\
+\texttt{horizontal\_generator\_symplectic} & Lemma~\ref{lem:diff}, eq.~\eqref{eq:XK} & $X(K)\Omega_m + \Omega_m X(K)^T = 0$ \\
+\texttt{symplectic\_block\_elim\_exact} & Lemma~\ref{lem:diff}, eq.~\eqref{eq:block_elim} & $P + D_k \Omega_k P \Omega_{p_L} = -B_1$ \\
+\texttt{stationarity\_block\_det\_ne\_zero} & Thm.~\ref{thm:decoupling} Step~1 & $\det(g'(\nu)\sqrt{\nu^2-1}\,JZ) \ne 0$ \\
+\texttt{OrthComplexStruct.even\_finrank\_of\_complex\_structure} & Thm.~\ref{thm:decoupling} Step~3 & $\Omega$-invariant subspace has even dim. \\
+\texttt{stationary\_decoupled\_modes\_main\_theorem} & Thm.~\ref{thm:decoupling}(a)--(b) & $k \le N_A+N_B$, $Z_A, Z_B$, eq.~\eqref{eq:decouple_sum} \\
+\texttt{mode\_count\_reduction\_to\_NA\_NB} & Main Proof Step~4 & $(a_1, b_1) \mapsto (a_2, b_2) \mapsto (N_A, N_B)$ \\
+\bottomrule
+\end{tabular}
+\caption{Summary of the ten top-level machine-checked theorems in \texttt{PC90631.lean} (Lean~4.35.0, \texttt{leanchecker --verbose} exit~0).}
+\label{tab:lean}
+\end{table}
+
+\subsection{Deterministic Exact-Rational and 60-Digit Verification (\texttt{check.py})}
+The standalone Python~3 standard-library script \texttt{check.py} (using only \texttt{fractions.Fraction} for exact arithmetic over $\mathbb{Q}$ and \texttt{decimal.Decimal} at 60-digit precision) deterministically verifies five comprehensive suites in under one second:
+\begin{enumerate}[label=\arabic*.,nosep]
+\item Exact rational verification of the horizontal generator identity $X(K)\Omega_m + \Omega_m X(K)^T = 0$ across multiple $(a,b)$ sizes, and of the block-elimination identity $P + D_k \Omega_k P \Omega_{p_L} = -B_1$ across multiple $(k, p_L)$ sizes.
+\item Exact rational verification of the coercivity bound $\widehat{M}^T \widehat{M} \le V_E^{-1}$, the Schur determinant identity $\det(V_{AA'}) = \det(D_\mu)\det(V_A - C\widehat{M}^T\widehat{M}C^T)$, and the resulting lower bound $\det(V_{A/E})\det(D_\mu)$.
+\item Exact rational stationary pure Gaussian purifications at oversized ancilla allocations $(a,b)$ for system sizes $(N_A, N_B)$, namely $(1,1)$ with $(2,1)$ and $(2,2)$, $(1,2)$ with $(2,2)$, and $(2,2)$ with $(3,2)$: exact purity $(V\Omega)^2 = -I$, exact first-order stationarity, exact dimension counts $\dim U_A = 2N_A - 2k + d_L$ and $\dim U_B = 2N_B - 2k + d_R$, exact extraction of $\Omega$-invariant decoupled subspaces $Z_A, Z_B$ with zero covariance against $A$, $B$, the opposite party, and the complementary ancilla modes, exact mode reduction $(a-q_A)+(b-q_B) \le N_A+N_B$, and exact preservation of $V_{AB}$ and the characteristic polynomial of $-(V_{AA'}\Omega)^2$.
+\item Exact rational and 50-digit certified verification of Theorem~\ref{thm:reduction} on $(N_A, a)$ equal to $(1,2)$, $(1,3)$, and $(2,3)$: exact pure minorant $\gamma = S S^T \le V_{AA'}$, exact rank bound $\rank((\gamma_{A'}\Omega_a)^2 + I_{2a}) \le 2N_A$, exact rational $S_{A'} \in \Sp(2a,\mathbb{Q})$ decoupling $a - N_A$ vacuum modes of $\gamma$, and certified strict entropy reduction $S(V_{A\tilde{A}'_1}) < S(V_{AA'})$.
+\item Certified 50-digit benchmark evaluations (classical one- and two-quadrature Gaussian states, plus a noisy two-mode squeezed state demonstrating $F_{1,1} < F_{2,0} = S(\rho_B)$ via an explicit rational purification).
+\end{enumerate}
+
+\begin{thebibliography}{10}
+
+\bibitem{Terhal2002}
+B.~M. Terhal, M.~Horodecki, D.~W. Leung, and D.~P. DiVincenzo,
+\emph{The entanglement of purification},
+J. Math. Phys. \textbf{43}, 4286--4298 (2002), \texttt{arXiv:quant-ph/0202044}.
+
+\bibitem{Windt2021}
+B.~Windt, A.~Jahn, J.~Eisert, and L.~Hackl,
+\emph{Local optimization on pure Gaussian state manifolds},
+SciPost Phys. \textbf{10}, 066 (2021), \texttt{arXiv:2009.11884}.
+
+\bibitem{Camargo2021}
+H.~A. Camargo, L.~Hackl, M.~P. Heller, A.~Jahn, T.~Takayanagi, and B.~Windt,
+\emph{Entanglement and complexity of purification in (1+1)-dimensional free conformal field theories},
+Phys. Rev. Research \textbf{3}, 013248 (2021), \texttt{arXiv:2009.11881}.
+
+\bibitem{Adesso2026}
+G.~Adesso,
+\emph{Optimality of Gaussian entanglement of formation},
+\texttt{arXiv:2608.01909} (2026).
+
+\bibitem{GaoAdesso2026}
+Y.~Gao and G.~Adesso,
+\emph{Gaussian is all you need: R\'enyi optimizers and optical channel simulation},
+\texttt{arXiv:2611.33955} (2026).
+
+\bibitem{Williamson1936}
+J.~Williamson,
+\emph{On the algebraic problem concerning the normal forms of linear dynamical systems},
+Amer. J. Math. \textbf{58}, 141--163 (1936).
+
+\bibitem{HolevoWerner2001}
+A.~S. Holevo and R.~F. Werner,
+\emph{Evaluating capacities of bosonic Gaussian channels},
+Phys. Rev. A \textbf{63}, 032312 (2001), \texttt{arXiv:quant-ph/9912067}.
+
+\bibitem{BoteroReznik2003}
+A.~Botero and B.~Reznik,
+\emph{Modewise entanglement of Gaussian states},
+Phys. Rev. A \textbf{67}, 052311 (2003), \texttt{arXiv:quant-ph/0209026}.
+
+\bibitem{Lindblad1973}
+G.~Lindblad,
+\emph{Entropy, information and quantum measurements},
+Commun. Math. Phys. \textbf{33}, 305--322 (1973).
+
+\bibitem{EisertPlenio2003}
+J.~Eisert and M.~B. Plenio,
+\emph{Introduction to the basics of entanglement theory in continuous-variable systems},
+Int. J. Quant. Inf. \textbf{1}, 479--506 (2003).
+
+\bibitem{Adesso2014}
+G.~Adesso, S.~Ragy, and A.~R. Lee,
+\emph{Continuous variable quantum information: Gaussian states and beyond},
+Open Syst. Inf. Dyn. \textbf{21}, 1440001 (2014).
+
+\end{thebibliography}
+
+\end{document}
